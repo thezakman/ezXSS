@@ -361,7 +361,8 @@ window.EZ = window.EZ || {};
     var ta = '<textarea class="input mono" id="' + id + '" data-field="' + field +
       '" rows="8" spellcheck="false"' + (off ? " disabled" : "") + ' placeholder="' + util.escapeHtml(jsPlaceholder(after)) + '">' +
       util.escapeHtml(val || "") + "</textarea>";
-    return '<div class="subcard"><h3>Custom JS - ' + (after ? "after send" : "before send") + "</h3>" +
+    return '<div class="subcard"><h3>Per-payload JS - ' + (after ? "after send" : "before send") + "</h3>" +
+      '<p class="field-hint" style="margin-top:0">Only runs for this payload. Global JavaScript from Settings is also injected.</p>' +
       (off ? offBlur(ta, behaviourReason("customjs")) : ta) + "</div>";
   }
 

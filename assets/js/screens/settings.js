@@ -177,11 +177,11 @@ window.EZ = window.EZ || {};
         formrow("Extensions", "Payloads may enable their own extensions only while this is on.", sw("allow_extensions", s.allow_extensions), true) +
       "</div>" +
       '<div class="card" style="margin-top:var(--space-lg)">' +
-        '<div class="card__head"><h2 class="card__title">Injected JavaScript</h2><span class="tag tag--muted">Injected</span></div>' +
-        formrow("Before the report is sent", "",
-          '<textarea class="input mono" data-field="customjs" rows="6" spellcheck="false" style="width:100%" placeholder="' + util.escapeHtml(jsPlaceholder(false)) + '">' + util.escapeHtml(s.customjs || "") + "</textarea>") +
-        formrow("After the report is sent", "",
-          '<textarea class="input mono" data-field="customjs2" rows="6" spellcheck="false" style="width:100%" placeholder="' + util.escapeHtml(jsPlaceholder(true)) + '">' + util.escapeHtml(s.customjs2 || "") + "</textarea>", true) +
+        '<div class="card__head"><h2 class="card__title">Global JavaScript</h2><span class="tag tag--muted">All payloads</span></div>' +
+        formrow("Before every report is sent", "Runs for every payload, including catch-all requests. Per-payload JavaScript is added separately in the Payloads editor.",
+          '<textarea class="input mono" data-field="customjs" rows="10" spellcheck="false" style="width:100%" placeholder="' + util.escapeHtml(jsPlaceholder(false)) + '">' + util.escapeHtml(s.customjs || "") + "</textarea>") +
+        formrow("After every report is sent", "Runs globally after the callback attempt. Leave empty when no global post-callback action is needed.",
+          '<textarea class="input mono" data-field="customjs2" rows="8" spellcheck="false" style="width:100%" placeholder="' + util.escapeHtml(jsPlaceholder(true)) + '">' + util.escapeHtml(s.customjs2 || "") + "</textarea>", true) +
       "</div>" +
       '<div class="card" style="margin-top:var(--space-lg)">' +
         '<div class="card__head"><h2 class="card__title">Injected extensions</h2><span class="tag tag--muted">Injected</span></div>' +

@@ -24,7 +24,9 @@ window.EZ = window.EZ || {};
   function sw(method, key, on) {
     return '<label class="switch">' +
       '<input type="checkbox" data-field="alert" data-autosave-builder="alerts"' +
-      ' data-alert-method="' + method + '" data-alert-key="' + key + '"' + (on ? " checked" : "") + ">" +
+      ' data-alert-method="' + method + '" data-alert-key="' + key + '"' +
+      ' aria-label="' + (key === "method_enabled" ? "Allow " + method + " globally" : "Enable " + method + " destination") + '"' +
+      (on ? " checked" : "") + ">" +
       '<span class="switch__track"></span></label>';
   }
 
@@ -38,12 +40,12 @@ window.EZ = window.EZ || {};
 
   function methodRow(method, label, hint, enabled, valuesHTML, masterOff) {
     var field = '<div class="alert-field">' +
-      '<label class="alert-field__toggle">' + sw(method, "enabled", enabled) +
-      '<span class="faint" style="font-size:var(--text-xs)">enable this channel</span></label>' +
+      '<div class="alert-field__toggle">' + sw(method, "enabled", enabled) +
+      '<span class="faint" style="font-size:var(--text-xs)">Enable this destination</span></div>' +
       valuesHTML + "</div>";
     var right = masterOff
       ? '<div class="jsoff"><div class="jsoff__content">' + field + "</div>" +
-        '<div class="jsoff__note"><span>Disabled by an administrator</span></div></div>'
+        '<div class="jsoff__note"><span>Disabled in Settings → Alerts → Master switches</span></div></div>'
       : field;
     return '<div class="formrow formrow--alert">' +
       '<div><div class="formrow__label">' + util.escapeHtml(label) + "</div>" +
@@ -110,8 +112,9 @@ window.EZ = window.EZ || {};
           methodFields(data, true) +
           '<div class="formrow" style="border-bottom:0">' +
             '<div><div class="formrow__label">Test alerts</div>' +
-            '<div class="formrow__hint">Send a sample report to your enabled channels.</div></div>' +
-            '<div class="formrow__field"><button class="btn" type="button" id="alerts-own-test">Send test alert</button></div>' +
+            '<div class="formrow__hint">Sends a sample alert to the enabled destinations in your account.</div></div>' +
+            '<div class="formrow__field"><button class="btn" type="button" id="alerts-own-test">Send test alert</button>' +
+            '<p class="field-hint" id="alerts-own-result" role="status" aria-atomic="true"></p></div>' +
           "</div>" +
         "</div>";
       if (EZ.autosave) { EZ.autosave.snapshot(container); }
@@ -124,12 +127,22 @@ window.EZ = window.EZ || {};
 
   function sendTest(e) {
     var btn = e.currentTarget;
+    var status = el("alerts-own-result");
     btn.disabled = true;
+    btn.textContent = "Sending…";
+    status.textContent = "Waiting for the test result…";
     EZ.api.post("/alerts/test", {}).then(function (res) {
       var d = res.data || {};
-      EZ.ui.toast(d.message || "Test alert dispatched.", (d.failed && d.failed.length) ? "error" : ((d.sent && d.sent.length) ? "success" : "info"));
-    }).catch(function () {  })
-      .then(function () { btn.disabled = false; });
+      var results = [];
+      if (d.sent && d.sent.length) { results.push("Sent to " + d.sent.join(", ") + "."); }
+      if (d.failed && d.failed.length) { results.push("Failed for " + d.failed.join(", ") + "."); }
+      status.textContent = results.join(" ") || d.message || "No test result was returned.";
+    }).catch(function () {
+      status.textContent = "Could not complete the test. Check the error and try again.";
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = "Send test alert";
+    });
   }
 
   function renderGlobal(container, extras) {
@@ -153,6 +166,7 @@ window.EZ = window.EZ || {};
         '<div data-alerts-form data-alerts-scope="global">' +
           '<div class="card">' +
             '<div class="card__head"><h2 class="card__title">Master switches</h2><span class="tag tag--muted">System</span></div>' +
+            '<p class="field-hint">Allow a channel here, then enable its destination below or in your account.</p>' +
             mailRow(data.mail && data.mail.method_enabled) +
             masterRow("telegram", "Telegram", "Allow Telegram alerts platform-wide.", data.telegram && data.telegram.method_enabled) +
             masterRow("slack", "Slack", "Allow Slack alerts platform-wide.", data.slack && data.slack.method_enabled) +

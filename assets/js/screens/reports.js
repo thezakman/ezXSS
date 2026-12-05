@@ -108,22 +108,23 @@ window.EZ = window.EZ || {};
         '<select class="input" style="max-width:220px" aria-label="Filter by payload" id="rp-payload"><option value="">All payloads</option></select>' +
         '<div class="search" style="margin-left:auto">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>' +
-          '<input class="input" id="rp-search" type="search" placeholder="Search reports..." value="' + util.escapeHtml(listState.search) + '">' +
+          '<input class="input" id="rp-search" type="search" aria-label="Search reports" placeholder="Search reports..." value="' + util.escapeHtml(listState.search) + '">' +
         "</div>" +
       "</div>" +
       '<div class="notice notice--warn catchall-note" id="rp-catchall-note" hidden>' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v4m0 3h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
         '<span>These reports are coupled to no payload. Create a payload for these domains to organise them, or delete the ones you don\u2019t need.</span>' +
       "</div>" +
+      '<div class="withbar reports-bulkbar" hidden id="rp-withbar" role="group" aria-label="Actions for selected reports">' +
+        '<span class="withbar__label" id="rp-selection-count" role="status"></span>' +
+        '<button class="btn btn--sm" type="button" id="rp-bulk-archive">' + (listState.archive ? "Unarchive" : "Archive") + "</button>" +
+        '<button class="btn btn--sm btn--danger" type="button" id="rp-bulk-delete">Delete</button>' +
+        '<button class="btn btn--sm" type="button" id="rp-clear-selection">Clear selection</button>' +
+      "</div>" +
       '<div class="tablewrap"><table class="data table--reports">' +
         '<thead id="rp-thead"></thead>' +
         '<tbody id="rp-tbody"></tbody>' +
       "</table></div>" +
-      '<div class="withbar" hidden id="rp-withbar">' +
-        '<span class="withbar__label">\u21B3 with selected:</span>' +
-        '<button class="btn btn--sm" type="button" id="rp-bulk-delete">Delete</button>' +
-        '<button class="btn btn--sm" type="button" id="rp-bulk-archive">' + (listState.archive ? "Unarchive" : "Archive") + "</button>" +
-      "</div>" +
       '<div class="pagination" id="rp-pagination"></div>';
 
     lastBp = currentBreakpoint();
@@ -150,6 +151,7 @@ window.EZ = window.EZ || {};
 
     var search = el("rp-search");
     dom.on(search, "input", util.debounce(function () {
+      if (!search.isConnected || search.value.trim() === listState.search) { return; }
       listState.search = search.value.trim();
       listState.page = 1;
       loadList();
@@ -157,6 +159,11 @@ window.EZ = window.EZ || {};
 
     dom.on(el("rp-bulk-delete"), "click", bulkDelete);
     dom.on(el("rp-bulk-archive"), "click", bulkArchive);
+    dom.on(el("rp-clear-selection"), "click", function () {
+      dom.qsa("#rp-tbody input[data-rp-check]:checked").forEach(function (c) { c.checked = false; });
+      syncWithbar();
+      el("rp-all").focus();
+    });
 
     if (!resizeBound) {
       dom.on(window, "resize", util.debounce(onResize, 150));
@@ -169,7 +176,7 @@ window.EZ = window.EZ || {};
     if (!thead) { return; }
     var keys = visibleKeys();
     var ths =
-      '<th class="col-check"><label class="chkbox"><input type="checkbox" id="rp-all" aria-label="Select all reports"><span class="chkbox__box"></span></label></th>' +
+      '<th class="col-check"><label class="chkbox"><input type="checkbox" id="rp-all" aria-label="Select all reports on this page" disabled><span class="chkbox__box"></span></label></th>' +
       '<th class="col-url">URL</th>';
     keys.forEach(function (k) {
       ths += '<th class="col-' + k + '">' + util.escapeHtml(COL_LABELS[k]) + "</th>";
@@ -187,8 +194,14 @@ window.EZ = window.EZ || {};
     var bp = currentBreakpoint();
     if (bp === lastBp) { return; }
     lastBp = bp;
+    var selection = new Set(selectedIds());
     renderThead();
-    paintRows(lastRows);
+    if (!lastRows.length) {
+      var messageCell = el("rp-tbody").querySelector("td[colspan]");
+      if (messageCell) { messageCell.colSpan = colCount(); }
+      return;
+    }
+    paintRows(lastRows, selection);
   }
 
   function fillPayloadOptions(sel) {
@@ -225,7 +238,11 @@ window.EZ = window.EZ || {};
     if (bulkBtn) { bulkBtn.textContent = listState.archive ? "Unarchive" : "Archive"; }
     var tb = el("rp-tbody");
     if (!tb) { return; }
+    lastRows = [];
+    el("rp-pagination").replaceChildren();
+    el("rp-catchall-note").hidden = true;
     tb.innerHTML = '<tr><td colspan="' + colCount() + '" class="faint">' + EZ.ui.loading() + '</td></tr>';
+    syncWithbar();
 
     var q = "?archive=" + listState.archive +
       "&page=" + listState.page +
@@ -249,7 +266,9 @@ window.EZ = window.EZ || {};
       if (note) { note.hidden = !(listState.payload === "__catchall__" && (Number(meta.total) || 0) > 0); }
     }).catch(function () {
       if (token !== listToken) { return; }
-      tb.innerHTML = '<tr><td colspan="' + colCount() + '" class="faint">Could not load reports.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="' + colCount() + '"><span role="alert">Could not load reports.</span> ' +
+        '<button class="btn btn--sm" type="button" id="rp-retry">Try again</button></td></tr>';
+      dom.on(el("rp-retry"), "click", loadList);
     });
   }
 
@@ -305,7 +324,7 @@ window.EZ = window.EZ || {};
     return "<td></td>";
   }
 
-  function paintRows(rows) {
+  function paintRows(rows, selection) {
     rows = rows || [];
     lastRows = rows;
 
@@ -313,9 +332,21 @@ window.EZ = window.EZ || {};
     if (!tb) { return; }
     if (!rows.length) {
       tb.innerHTML = '<tr><td colspan="' + colCount() + '" class="faint">' +
-        (listState.search || listState.payload ? "No reports match your filters." :
+        (listState.search || listState.payload ? 'No reports match your filters. <button class="btn btn--sm" type="button" id="rp-reset-filters">Clear filters</button>' :
           (listState.archive ? "No archived reports." : "No reports yet.")) + "</td></tr>";
       var all0 = el("rp-all"); if (all0) { all0.checked = false; }
+      var reset = el("rp-reset-filters");
+      if (reset) {
+        dom.on(reset, "click", function () {
+          listState.payload = "";
+          listState.search = "";
+          listState.page = 1;
+          el("rp-payload").value = "";
+          el("rp-search").value = "";
+          el("rp-search").focus();
+          loadList();
+        });
+      }
       syncWithbar();
       return;
     }
@@ -336,6 +367,7 @@ window.EZ = window.EZ || {};
       });
     });
     dom.qsa("#rp-tbody input[data-rp-check]", tb).forEach(function (c) {
+      if (selection) { c.checked = selection.has(c.value); }
       dom.on(c, "change", syncWithbar);
     });
     var all = el("rp-all"); if (all) { all.checked = false; }
@@ -355,8 +387,19 @@ window.EZ = window.EZ || {};
     return dom.qsa("#rp-tbody input[data-rp-check]:checked").map(function (c) { return c.value; });
   }
   function syncWithbar() {
+    var count = selectedIds().length;
+    var total = dom.qsa("#rp-tbody input[data-rp-check]").length;
     var bar = el("rp-withbar");
-    if (bar) { bar.hidden = selectedIds().length === 0; }
+    if (bar) {
+      bar.hidden = count === 0;
+      el("rp-selection-count").textContent = count + (count === 1 ? " report selected" : " reports selected");
+    }
+    var all = el("rp-all");
+    if (all) {
+      all.disabled = total === 0;
+      all.checked = total > 0 && count === total;
+      all.indeterminate = count > 0 && count < total;
+    }
   }
 
   function bulkDelete() {

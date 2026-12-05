@@ -653,6 +653,16 @@ table.data.table--reports { table-layout: fixed; width: 100%; min-width: 0; }
 .chkbox input:focus-visible + .chkbox__box { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .withbar { display: flex; align-items: center; gap: var(--space-sm); margin-top: var(--space-md); flex-wrap: wrap; }
 .withbar__label { font-size: var(--text-sm); color: var(--color-text-soft); font-weight: var(--weight-semibold); }
+.reports-bulkbar {
+  position: sticky;
+  top: calc(44px + 2 * var(--space-md));
+  z-index: 5;
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
 
 .field { min-width: 0; }
 .toolbar { display: flex; gap: var(--space-sm); align-items: center; margin-bottom: var(--space-md); flex-wrap: wrap; }
